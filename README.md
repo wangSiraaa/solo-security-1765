@@ -262,3 +262,86 @@ python3 scripts/build_package.py
 这里的 HMAC、设备密钥和“自检”都是本地模拟，用来把状态机和审计记录做完整；
 它不是真实安全启动、TPM 或硬件 A/B 实现。真实系统还需要硬件信任根、
 签名链、防回滚计数器和经过认证的自检结果。
+
+## 安全整改责任与共保保单（`liability`）
+
+在控制器状态机之外，仓库还提供一套“谁该在签收单上记多少责任”的审计工具，
+逻辑集中在 [`museum_update/liability.py`](museum_update/liability.py)。
+
+### 口径
+
+- **只算实际接班时装在运行槽内**的组件摘要（每台机的 `active_slot`）；
+  试启槽、备槽、掉电残留一律排除。
+- 运行时摘要按**经供货人确认的摘要归属册**（`ledger`，每条须
+  `acknowledged: true`）映射到供货人。条款涉及的实装件只要有任意一份
+  **没有获认可的归属**，整张责任单退回待补（`status=pending`，退出码 4），
+  绝不把未知那一份挤给其他人。
+- 检查员签过的检修条款（`clauses`，带 HMAC 签名，逐案核对
+  `inspector_keys`）列出具名工位、若干组组件摘要和工分；**一组摘要全部
+  出现才触发**。同一工位触发多项只取最高工分，不同工位才相加。
+- 供货人之间用**精确分数 Shapley 值**：把本单实装供货人按每一种加入次序
+  陆续列入，每增加一方就把该方所有实装件同时计入并重算该组人触发了哪些
+  工分；该方记的是它带来的新增工分在所有次序里的等权平均。等价于逐工位
+  的 Shapley 之和（Shapley 对工位可加）。
+
+### 责任单输入
+
+```json
+{
+  "case_id": "CASE-SEAL-MAIN",
+  "inventory": [
+    {"digest": "sha256:…", "machine": "D1", "slot": "a", "slot_role": "running", "item": "reader"}
+  ],
+  "ledger": [
+    {"digest": "sha256:…", "supplier": "jia", "supplier_line": "JIA-LINE-0007", "acknowledged": true}
+  ],
+  "clauses": [
+    {"clause_id": "CLAUSE-SEAL-001", "signed_by": "inspector-a",
+     "workstations": [
+       {"station": "seal-check", "groups": [
+         {"digests": ["sha256:…"], "points": 6},
+         {"digests": ["sha256:…", "sha256:…"], "points": 18}
+       ]}
+     ], "signature": "…"}
+  ],
+  "policy": {
+    "insured_company": "jia", "insured_workstations": ["seal-check"],
+    "deductible_points": 10, "already_paid_points": 0
+  },
+  "inspector_keys": {"inspector-a": "…"}
+}
+```
+
+一台机器若给出 `--state`，运行槽摘要改从控制器持久状态推导，自动排除试启/备槽。
+
+### 保单口径
+
+一工分对应一枚演练筹码：先合计受保工位记在受保公司的责任，再减免赔和已付，
+最低为零。见 `compute_insurance`。
+
+### 命令
+
+```bash
+# 开责任单（可复核总账 + 逐工位责任 + 保单结果）
+python3 -m museum_update liability cases/seal-main.json
+python3 -m museum_update liability cases/seal-main.json --json
+
+# 解释一处工位在指定加入次序下为何触发/为何不增加
+python3 -m museum_update explain-station cases/seal-main.json \
+  --station seal-check --order 'jia>yi'
+
+# 按原安装单试启上下文，并说明上次为何回退
+python3 -m museum_update context M3
+
+# 把责任单与新条款送入正式签账流程，并只允许供货人领取自己的账
+python3 -m museum_update --state-dir /tmp/lb book cases/booking-composite.json
+python3 -m museum_update --state-dir /tmp/lb fetch-ledger BOOK-COMPOSITE-001 \
+  --supplier jia --key access-key-jia-7f3a
+```
+
+题面例子（甲、乙两件都在役，验封工位只见甲记 6、两件齐备记 18）的复算结果：
+甲记 `12`、乙记 `6`；甲免赔 10、未付过，本次发 `2`。退回旧槽只触发甲的 `6`，
+本次发 `0`；恢复两件在役、仅把甲免赔改成 12，仍发 `0`。完整实际输出见
+[`records/liability-demo.md`](records/liability-demo.md)。
+
+夹具由 `python3 scripts/build_liability_cases.py` 确定性生成到 `cases/`。

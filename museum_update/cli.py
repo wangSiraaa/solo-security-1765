@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import controller
+from . import controller, liability
 from .errors import CtlError, PowerCut
 from .packages import verify_package
 from .report import (
@@ -239,6 +239,95 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _case_and_state(args: argparse.Namespace):
+    case = _load_json_file(args.case)
+    state = None
+    include_state = getattr(args, "state", False)
+    if include_state:
+        state = _load_state(_store(args))
+    machines = getattr(args, "machines", None)
+    if isinstance(machines, str):
+        machines = [m.strip() for m in machines.split(",") if m.strip()]
+    return case, state, machines
+
+
+def cmd_liability(args: argparse.Namespace) -> int:
+    case, state, machines = _case_and_state(args)
+    result = liability.evaluate_case(
+        case,
+        state=state,
+        machines=machines,
+        verify_signatures=not args.skip_signature_check,
+        prefer_state=state is not None,
+    )
+    if args.json:
+        _print_json(liability.jsonable(result))
+    else:
+        print(liability.format_result(result))
+    return 0 if result["status"] == "ok" else 4
+
+
+def cmd_explain_station(args: argparse.Namespace) -> int:
+    case = _load_json_file(args.case)
+    order = [p.strip() for p in args.order.split(">") if p.strip()]
+    if not order:
+        order = [p.strip() for p in args.order.split(",") if p.strip()]
+    explanation = liability.explain_station(case, order, args.station)
+    if args.json:
+        _print_json(liability.jsonable(explanation))
+    else:
+        print(liability.format_explanation(explanation))
+    return 0
+
+
+def cmd_context(args: argparse.Namespace) -> int:
+    state = _load_state(_store(args))
+    context = liability.controller_context(state, args.machine)
+    if args.json:
+        _print_json(liability.jsonable(context))
+    else:
+        print(liability.format_context(context))
+    return 0
+
+
+def cmd_book(args: argparse.Namespace) -> int:
+    store = _store(args)
+    booking = _load_json_file(args.booking)
+    state = _load_state(store) if args.with_state else None
+    booking_store = liability.BookingStore(store.root)
+    record = booking_store.book(booking, state=state)
+    if args.json:
+        _print_json(record)
+    elif record["status"] == "pending":
+        print(f"↩️ 签账批次 {record['booking_id']} 退回待补：{record.get('message', '')}")
+        for digest in record.get("pending_digests", []):
+            print(f"   - 待补归属: {digest}")
+    else:
+        print(f"✅ 签账批次 {record['booking_id']} 已入正式账（状态={record['status']}）。")
+        for supplier, ledger in record["ledgers"].items():
+            print(f"   - {supplier}: 总责任 {ledger['total']}")
+        ins = record.get("insurance")
+        if ins:
+            print(f"   保单本次应发: {ins.get('payout_points')}")
+    return 0
+
+
+def cmd_fetch_ledger(args: argparse.Namespace) -> int:
+    store = _store(args)
+    booking_store = liability.BookingStore(store.root)
+    ledger = booking_store.fetch_ledger(args.booking, args.supplier, args.key)
+    if args.json:
+        _print_json(ledger)
+    elif ledger["status"] == "pending":
+        print(f"↩️ 签账批次 {ledger['booking_id']} 仍退回待补：{ledger.get('message', '')}")
+    else:
+        print(f"# {ledger['supplier']} 的获准责任账（{ledger['booking_id']}）")
+        print(f"总责任: {ledger['total']}")
+        for station, value in ledger.get("per_station", {}).items():
+            print(f"  - {station}: {value}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="museum_update",
@@ -335,6 +424,47 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("report", help="输出全部 Markdown 记录")
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("liability", help="按在役组件摘要开可复核的安全整改责任单")
+    p.add_argument("case", help="责任单 JSON（含检修条款、归属册、保单等）")
+    p.add_argument(
+        "--state",
+        action="store_true",
+        help="用控制器持久状态的实际运行槽作为在役来源（排除试启/备槽）",
+    )
+    p.add_argument("--machines", help="只看指定机器，逗号分隔；仅与 --state 配合")
+    p.add_argument("--skip-signature-check", action="store_true", help="跳过检查员条款签名核对（仅调试）")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_liability)
+
+    p = sub.add_parser("explain-station", help="解释一处工位在指定加入次序下为何触发/不增加")
+    p.add_argument("case")
+    p.add_argument("--station", required=True)
+    p.add_argument(
+        "--order",
+        required=True,
+        help="供货人加入次序，用 > 或 , 分隔，须恰好包含本案全部实装供货方",
+    )
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_explain_station)
+
+    p = sub.add_parser("context", help="按原安装单试启并说明上次为何回退")
+    p.add_argument("machine")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_context)
+
+    p = sub.add_parser("book", help="把责任单和条款送入正式签账流程")
+    p.add_argument("booking", help="签账批次 JSON（含 case、access_keys、booking_id）")
+    p.add_argument("--with-state", action="store_true", help="用控制器持久状态的运行槽补全在役来源")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_book)
+
+    p = sub.add_parser("fetch-ledger", help="供货人凭查账钥领取自己获准的责任账")
+    p.add_argument("booking")
+    p.add_argument("--supplier", required=True)
+    p.add_argument("--key", required=True)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_fetch_ledger)
     return parser
 
 

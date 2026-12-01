@@ -1,0 +1,72 @@
+{
+  "case_id": "CASE-SEAL-PENDING",
+  "clauses": [
+    {
+      "clause_id": "CLAUSE-ORPHAN-003",
+      "signature": "34cdefeb19697fc68aa8a4943fe2c74056179b194d8d8ed0686b2fb5c4bbc132",
+      "signed_by": "inspector-fictional-a",
+      "workstations": [
+        {
+          "groups": [
+            {
+              "digests": [
+                "sha256:2acc8643693e1e6ccec5bfc66f019800372aded7104c4f9c111aef8b2640a663",
+                "sha256:7a8800bb0fdf24fb2e2d7cd0b7276b7a21f683ef1ae621d2a69e74d4421f80cb"
+              ],
+              "points": 20
+            }
+          ],
+          "station": "orphan-check"
+        }
+      ]
+    }
+  ],
+  "inspector_keys": {
+    "inspector-fictional-a": "inspector-key-fictional-a-0001",
+    "inspector-fictional-b": "inspector-key-fictional-b-0002"
+  },
+  "inventory": [
+    {
+      "digest": "sha256:2acc8643693e1e6ccec5bfc66f019800372aded7104c4f9c111aef8b2640a663",
+      "item": "reader",
+      "machine": "D1",
+      "slot": "a",
+      "slot_role": "running"
+    },
+    {
+      "digest": "sha256:02dc5b4fc9f67efebffa82233f5bfc5bb0f6c5218ce5156dea2e7dde2eb3c360",
+      "item": "index",
+      "machine": "D1",
+      "slot": "a",
+      "slot_role": "running"
+    },
+    {
+      "digest": "sha256:7a8800bb0fdf24fb2e2d7cd0b7276b7a21f683ef1ae621d2a69e74d4421f80cb",
+      "item": "unknown-part",
+      "machine": "D1",
+      "slot": "a",
+      "slot_role": "running"
+    }
+  ],
+  "ledger": [
+    {
+      "acknowledged": true,
+      "digest": "sha256:2acc8643693e1e6ccec5bfc66f019800372aded7104c4f9c111aef8b2640a663",
+      "supplier": "jia",
+      "supplier_line": "JIA-LINE-0007"
+    },
+    {
+      "acknowledged": true,
+      "digest": "sha256:02dc5b4fc9f67efebffa82233f5bfc5bb0f6c5218ce5156dea2e7dde2eb3c360",
+      "supplier": "yi",
+      "supplier_line": "YI-LINE-0031"
+    },
+    {
+      "acknowledged": false,
+      "digest": "sha256:7a8800bb0fdf24fb2e2d7cd0b7276b7a21f683ef1ae621d2a69e74d4421f80cb",
+      "supplier": "jia",
+      "supplier_line": "JIA-LINE-0008"
+    }
+  ],
+  "title": "有实装件未获认归属：整单退回待补"
+}

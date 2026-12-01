@@ -1,0 +1,101 @@
+{
+  "case_id": "CASE-SEAL-MAIN",
+  "clauses": [
+    {
+      "clause_id": "CLAUSE-SEAL-001",
+      "signature": "e879ba37eb2ffed8bd84d74767095abfc60cc5fca61ec7bce2b671cc4580900c",
+      "signed_by": "inspector-fictional-a",
+      "workstations": [
+        {
+          "groups": [
+            {
+              "digests": [
+                "sha256:2acc8643693e1e6ccec5bfc66f019800372aded7104c4f9c111aef8b2640a663"
+              ],
+              "points": 6
+            },
+            {
+              "digests": [
+                "sha256:2acc8643693e1e6ccec5bfc66f019800372aded7104c4f9c111aef8b2640a663",
+                "sha256:02dc5b4fc9f67efebffa82233f5bfc5bb0f6c5218ce5156dea2e7dde2eb3c360"
+              ],
+              "points": 18
+            }
+          ],
+          "station": "seal-check"
+        }
+      ]
+    }
+  ],
+  "inspector_keys": {
+    "inspector-fictional-a": "inspector-key-fictional-a-0001",
+    "inspector-fictional-b": "inspector-key-fictional-b-0002"
+  },
+  "inventory": [
+    {
+      "digest": "sha256:2acc8643693e1e6ccec5bfc66f019800372aded7104c4f9c111aef8b2640a663",
+      "item": "reader",
+      "machine": "D1",
+      "slot": "a",
+      "slot_role": "running"
+    },
+    {
+      "digest": "sha256:02dc5b4fc9f67efebffa82233f5bfc5bb0f6c5218ce5156dea2e7dde2eb3c360",
+      "item": "index",
+      "machine": "D1",
+      "slot": "a",
+      "slot_role": "running"
+    },
+    {
+      "digest": "sha256:e7a5e995f8e3f11bea90ca7f2301b6568d6d6d244b3bba97a4ade329124bad9c",
+      "item": "control",
+      "machine": "D1",
+      "slot": "a",
+      "slot_role": "running"
+    },
+    {
+      "digest": "sha256:80506bff07ce7feb222dcf46f70f123defb0c58517a6e41da09b794bcaeef3d3",
+      "item": "standby-reader",
+      "machine": "D1",
+      "slot": "b",
+      "slot_role": "standby"
+    }
+  ],
+  "ledger": [
+    {
+      "acknowledged": true,
+      "digest": "sha256:2acc8643693e1e6ccec5bfc66f019800372aded7104c4f9c111aef8b2640a663",
+      "supplier": "jia",
+      "supplier_line": "JIA-LINE-0007"
+    },
+    {
+      "acknowledged": true,
+      "digest": "sha256:02dc5b4fc9f67efebffa82233f5bfc5bb0f6c5218ce5156dea2e7dde2eb3c360",
+      "supplier": "yi",
+      "supplier_line": "YI-LINE-0031"
+    },
+    {
+      "acknowledged": true,
+      "digest": "sha256:e7a5e995f8e3f11bea90ca7f2301b6568d6d6d244b3bba97a4ade329124bad9c",
+      "supplier": "jia",
+      "supplier_line": "JIA-LINE-0008"
+    },
+    {
+      "acknowledged": true,
+      "digest": "sha256:80506bff07ce7feb222dcf46f70f123defb0c58517a6e41da09b794bcaeef3d3",
+      "supplier": "jia",
+      "supplier_line": "JIA-LINE-0007"
+    }
+  ],
+  "policy": {
+    "already_paid_points": 0,
+    "deductible_points": 10,
+    "insured_company": "jia",
+    "insured_workstations": [
+      "seal-check"
+    ],
+    "insurer": "fictional-co-insurance",
+    "policy_id": "POLICY-COINSUR-001"
+  },
+  "title": "验封工位整改责任单（甲乙两件在役）"
+}
